@@ -14,7 +14,7 @@ from app.services.instrument_calib import InstrumentCalibService
 from app.services.groundwater_level import GroundwaterLevelService
 from app.services.water_resource import WaterResourceService
 from app.services.reservoir_oper import ReservoirOperService
-from app.services.basin_survey import BasinSurveyService
+from app.services.basin_survey import BasinSurveyService, SurveyHandoverModuleService, HandoverReceiptModuleService
 from app.services.emergency_drill import EmergencyDrillService
 from app.services.hydrology_archive import HydrologyArchiveService
 from app.services.pollution_event import PollutionEventService
@@ -35,6 +35,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "water_resource": WaterResourceService(),
     "reservoir_oper": ReservoirOperService(),
     "basin_survey": BasinSurveyService(),
+    "survey_handover": SurveyHandoverModuleService(),
+    "handover_receipt": HandoverReceiptModuleService(),
     "emergency_drill": EmergencyDrillService(),
     "hydrology_archive": HydrologyArchiveService(),
     "pollution_event": PollutionEventService(),

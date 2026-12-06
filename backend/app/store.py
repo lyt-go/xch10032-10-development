@@ -37,13 +37,37 @@ class Store:
             records = self.read(db, module)
             token = self.active.set((db, module, records))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield records
+                self._write(db, module, records)
             finally:
                 self.active.reset(token)
+
+    @contextmanager
+    def edit_many(self, *modules: str):
+        """在同一个写事务内加载并保存多个模块的记录集合。
+
+        代审交接这类跨集合业务（交接单/回执/签章/公报凭据）需要原子提交，
+        所有被改的集合都通过返回的 ``{module: records}`` 字典原地修改。
+        """
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            records_map = {module: self.read(db, module) for module in modules}
+            token = self.active.set((db, None, records_map))
+            try:
+                yield records_map
+                for module, records in records_map.items():
+                    self._write(db, module, records)
+            finally:
+                self.active.reset(token)
+
+    @staticmethod
+    def _write(db, module, records):
+        """写入模块记录；新集合名尚无行时以 upsert 方式建表行。"""
+        db.execute(
+            "INSERT INTO modules (name, records) VALUES (?, ?) "
+            "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+            (module, json.dumps(records, ensure_ascii=False)),
+        )
 
     @staticmethod
     def read(db, module):
@@ -59,7 +83,13 @@ class Store:
         active = self.active.get()
         if active:
             db, current, records = active
-            return records if module == current else self.read(db, module)
+            if current is not None:
+                return records if module == current else self.read(db, module)
+            # edit_many 的活动事务：命中受管集合返回事务内快照，
+            # 未受管集合仍从当前连接读取（只读，不参与提交）。
+            if module in records:
+                return records[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

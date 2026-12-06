@@ -29,3 +29,6 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 代审交接等富动作携带的操作人与业务参数（报告范围、补件、签章选择等）
+    actor: str | None = None
+    data: dict[str, Any] = Field(default_factory=dict)

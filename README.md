@@ -63,11 +63,48 @@ npm run dev
 | 水资源公报 | `water_resource` | 公报档案 | 公报年份、公报范围、水资源量 |
 | 水库运行 | `reservoir_oper` | 调度档案 | 水库名称、库水位、库容 |
 | 流域调查 | `basin_survey` | 调查报告 | 调查流域、调查内容、地貌特征 |
+| 代审交接单 | `survey_handover` | 代审交接单 | 交接单号、原复核人、接班人、移交/留存范围 |
+| 代审交接回执 | `handover_receipt` | 代审交接回执 | 回执编号、交接单号、实际领到范围、范围核验 |
 | 应急演练 | `emergency_drill` | 演练记录 | 演练方案、参与单位、演练科目 |
 | 资料整编 | `hydrology_archive` | 整编档案 | 整编年度、整编项目、原始数据 |
 | 污染事件 | `pollution_event` | 事件档案 | 事件编号、发生河段、污染物 |
 | 经费预算 | `expend_budget` | 预算台账 | 预算项目、预算年度、预算金额 |
 | 公众服务 | `public_service` | 服务记录 | 服务内容、服务对象、服务方式 |
+
+## 代审交接与公报签章
+
+流域调查支持**只移交一部分调查范围**的代审权限操作，领域逻辑集中在
+`backend/app/services/survey_flow.py`，专用路由在 `backend/app/routers/survey_flow.py`，
+前端在流域调查页的「代审交接工作台」和水资源公报页的「公报签章采用」面板。
+
+业务链路（种子数据已预置东江 `DC-DJ-2026-009`、西江 `DC-XJ-2026-010` 两份报告，
+原复核人高启明均已领取；另有交接前 2024 珠江旧公报 `id=9` 固化北江原签章凭据）：
+
+1. **代审交接单** `POST /api/survey-handover/orders`（别名 `POST /api/basin_survey/handover/orders`、
+   `POST /api/basin_survey/handover`）：传 `原复核人`、`接班人` 和 `报告id/报告号` 范围，
+   仅移交勾选的报告；校验报告确属移交人且无未撤销的重复交接，同时快照 `留存范围`
+   （如西江仍由原经办人办理）。
+2. **代审交接回执** `POST /api/survey-handover/orders/{id}/receipts`（别名 `.../receipt`）：
+   接班人按**实际领到**的报告签收回执；实际范围以回执为准并做一致性核验，
+   回执覆盖的报告当前经办人切换为接班人（`审理归属=代审`），未领到的仍归原人。
+3. **迟到补充报告** `POST /api/basin_survey/supplements`：同一补件按 `补件编号`
+   （或报告号+旧复核单号+内容指纹）去重；非当前经办人提交会被权限拦截并留痕，
+   两位经办人名下的重复提交只保留当前经办人名下的一份有效补件。
+4. **复核签章** `POST /api/basin_survey/seals`：仅当前有效经办人可出具；
+   同一报告只允许一份 `现行` 签章；代审签章携带交接单/回执号与实际代审范围和摘要。
+5. **公报确认采用** `POST /api/water_resource/{公报id}/adopt-seals`
+   （或 `POST /api/water_resource/{id}/seals`，也可走统一动作
+   `POST /api/water_resource/{id}/actions` 的 `确认采用` / 带 `data` 的 `完成编制`）：
+   完成编制时消费签章——按回执核验东江实际代审范围与签章人，
+   同一公报对同一报告只可采用一份签章，已被其他公报消费的签章不可复用；
+   凭据保存签章/报告快照与 SHA256 摘要，公报行记录 `进入本期报告号` 和 `签章凭据`。
+   `GET /api/water_resource/{id}/seals` 与 `GET /api/gazette-adoptions/{凭据id}/verify`
+   用于凭据核对；数据持久化在 sqlite，刷新或重启重开旧公报仍出示原签章。
+6. 范围总览：`GET /api/survey-handover/custody`（别名 `GET /api/basin_survey/custody`）
+   逐报告给出当前经办人、审理归属、交接/回执和现行签章，区分移交与原人留存。
+
+交接单与回执同时注册为通用模块 `survey_handover`、`handover_receipt`，
+可在统一工作台列表/登记/动作（`签收回执`、`撤销交接`、`核验回执`）中使用。
 
 ## 约定
 

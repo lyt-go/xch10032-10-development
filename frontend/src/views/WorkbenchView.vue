@@ -15,6 +15,9 @@
       </div>
     </header>
 
+    <SurveyWorkflowPanel v-if="moduleKey === 'basin_survey'" />
+    <GazetteSealPanel v-if="moduleKey === 'water_resource'" />
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -104,6 +107,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import SurveyWorkflowPanel from '@/components/SurveyWorkflowPanel.vue'
+import GazetteSealPanel from '@/components/GazetteSealPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
